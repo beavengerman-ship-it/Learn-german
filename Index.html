@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WortSprint B2 — 4,000 German Words Flashcard Trainer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            obsidian: '#09090b',
+            surface: '#121216',
+            card: '#18181d',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 3D Flip Card Styles */
+    .perspective-1000 {
+      perspective: 1200px;
+    }
+    .flip-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+    .flip-card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+    .flip-card-face {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .flip-card-back {
+      transform: rotateY(180deg);
+    }
+
+    /* Subtle Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300">
+    <div class="bg-zinc-900 border border-zinc-700/80 text-zinc-100 text-sm font-medium px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5">
+      <span id="toast-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span id="toast-msg">Saved</span>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-obsidian/80 backdrop-blur-xl border-b border-zinc-800/80">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 font-extrabold text-zinc-950 text-sm">
+          DE
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-none">WortSprint <span class="text-emerald-400">B2</span></h1>
+          <p class="text-[11px] text-zinc-400 font-medium mt-0.5">100 words/day &middot; 4,000 word goal</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Day Selector -->
+        <div class="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5">
+          <label for="daySelect" class="text-xs text-zinc-400 font-medium hidden sm:inline">Day</label>
+          <select id="daySelect" class="bg-transparent text-xs sm:text-sm font-semibold text-white focus:outline-none cursor-pointer pr-1">
+            <!-- Populated by JS -->
+          </select>
+        </div>
+
+        <!-- Import Modal Trigger -->
+        <button id="openImportBtn" class="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-200 transition flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+          <span class="hidden sm:inline">Import Words</span>
+          <span class="sm:hidden">Import</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7 flex flex-col gap-5">
+
+    <!-- Progress Dashboard -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <!-- Total Goal Card -->
+      <div class="col-span-2 bg-surface border border-zinc-800/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">4,000-Word Goal</span>
+          <span id="totalPercentBadge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">0%</span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span id="totalMasteredCount" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">0</span>
+          <span class="text-sm font-medium text-zinc-500">/ 4,000 mastered</span>
+        </div>
+        <div class="w-full h-2.5 bg-zinc-800/90 rounded-full overflow-hidden">
+          <div id="totalProgressBar" class="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Today's Target Card -->
+      <div class="bg-surface border border-zinc-800/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2">
+        <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Day <span id="statDayNum">1</span> Target</span>
+        <div class="flex items-baseline gap-1.5">
+          <span id="dayMasteredCount" class="text-2xl sm:text-3xl font-extrabold text-white">0</span>
+          <span id="dayTotalDeckCount" class="text-xs sm:text-sm font-medium text-zinc-500">/ 100</span>
+        </div>
+        <p id="dayMissedSummary" class="text-xs text-amber-400/90 font-medium">0 still learning</p>
+      </div>
+
+      <!-- Streak Card -->
+      <div class="bg-surface border border-zinc-800/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2">
+        <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Active Streak</span>
+        <div class="flex items-baseline gap-1.5">
+          <span id="streakCount" class="text-2xl sm:text-3xl font-extrabold text-amber-400">1</span>
+          <span class="text-xs sm:text-sm font-medium text-zinc-400">day</span>
+        </div>
+        <p class="text-xs text-zinc-500 font-medium">Mon–Fri = 8 wks</p>
+      </div>
+    </section>
+
+    <!-- Spoken Mode Tip Bar -->
+    <div class="bg-emerald-950/30 border border-emerald-500/20 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 text-xs sm:text-sm text-emerald-100/90">
+        <span class="flex-shrink-0 w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">!</span>
+        <p><strong class="text-emerald-300 font-semibold">Spoken Mode:</strong> Say the German word &amp; example sentence <em>out loud</em> before flipping to build real B2 reflexes.</p>
+      </div>
+      <span id="cardCounterBadge" class="flex-shrink-0 text-xs font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg">1 / 100</span>
+    </div>
+
+    <!-- Deck Toolbar -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="shuffleBtn" class="px-3 py-2 rounded-xl bg-surface hover:bg-zinc-800 border border-zinc-800 text-xs sm:text-sm font-medium text-zinc-200 transition flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>
+          </svg>
+          Shuffle
+        </button>
+
+        <button id="reviewMissedBtn" class="px-3 py-2 rounded-xl bg-surface hover:bg-zinc-800 border border-zinc-800 text-xs sm:text-sm font-medium text-zinc-300 transition flex items-center gap-1.5 cursor-pointer">
+          <span id="reviewMissedDot" class="w-2 h-2 rounded-full bg-zinc-600"></span>
+          Review Missed Only
+        </button>
+      </div>
+
+      <button id="resetDayBtn" class="px-3 py-2 rounded-xl bg-surface hover:bg-rose-950/40 border border-zinc-800 hover:border-rose-500/30 text-xs font-medium text-zinc-400 hover:text-rose-300 transition cursor-pointer">
+        Reset Day Progress
+      </button>
+    </div>
+
+    <!-- Empty Day State (for Days 2-40 without imported cards) -->
+    <div id="emptyDayState" class="hidden bg-surface border border-dashed border-zinc-700/80 rounded-3xl p-8 sm:p-12 text-center flex flex-col items-center justify-center gap-4 min-h-[340px]">
+      <div class="w-14 h-14 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-2xl">
+        📦
+      </div>
+      <div class="max-w-md space-y-1.5">
+        <h2 class="text-xl font-bold text-white">No Words Loaded for Day <span id="emptyDayLabel">2</span> Yet</h2>
+        <p class="text-sm text-zinc-400">Import your next batch of 100 German words via CSV or JSON to keep building toward your 4,000-word B2 goal.</p>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-3 mt-2">
+        <button id="emptyImportBtn" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-sm transition cursor-pointer">
+          Import Words for Day <span id="emptyImportDayLabel">2</span>
+        </button>
+        <button id="backToDay1Btn" class="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-medium text-sm transition cursor-pointer">
+          Go Back to Day 1
+        </button>
+      </div>
+    </div>
+
+    <!-- 3D Flip Flashcard Area -->
+    <div id="flashcardSection" class="flex flex-col gap-5">
+      <div class="perspective-1000 w-full h-[340px] sm:h-[380px]">
+        <div id="flipCardInner" class="flip-card-inner cursor-pointer select-none">
+
+          <!-- FRONT FACE -->
+          <div class="flip-card-face bg-gradient-to-b from-card to-surface border border-zinc-800 hover:border-zinc-700 rounded-3xl p-6 sm:p-9 flex flex-col justify-between shadow-2xl transition-colors">
+            <!-- Top Row -->
+            <div class="flex items-center justify-between gap-2">
+              <span id="frontCategory" class="text-xs font-semibold px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/20">
+                Connector
+              </span>
+              <div class="flex items-center gap-2">
+                <span id="frontStatusBadge" class="hidden text-xs font-semibold px-2.5 py-1 rounded-full"></span>
+                <button id="speakWordBtn" type="button" title="Pronounce German word & example" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-zinc-200 hover:text-emerald-400 transition cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Center Word -->
+            <div class="flex flex-col items-center justify-center text-center px-2 gap-3 my-auto">
+              <div id="frontWord" class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
+                allerdings
+              </div>
+              <p id="frontHint" class="text-xs sm:text-sm text-zinc-500 font-medium">
+                Tap card or press <kbd class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 font-mono text-[11px] border border-zinc-700">Space</kbd> to flip
+              </p>
+            </div>
+
+            <!-- Bottom Meta -->
+            <div class="flex items-center justify-between text-xs text-zinc-500 font-medium">
+              <span>Deutsch (B2 Spoken)</span>
+              <span class="flex items-center gap-1.5">
+                <span class="inline-block w-2 h-2 rounded-full bg-sky-400"></span> der
+                <span class="inline-block w-2 h-2 rounded-full bg-rose-400 ml-1"></span> die
+                <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 ml-1"></span> das
+              </span>
+            </div>
+          </div>
+
+          <!-- BACK FACE -->
+          <div class="flip-card-face flip-card-back bg-gradient-to-b from-[#1a1f24] to-surface border border-emerald-500/30 rounded-3xl p-6 sm:p-9 flex flex-col justify-between shadow-2xl">
+            <!-- Top Row -->
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/20">
+                Meaning &amp; Spoken Example
+              </span>
+              <button id="speakExampleBtn" type="button" title="Listen to example sentence" class="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs font-semibold text-zinc-200 hover:text-emerald-400 transition flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07"/>
+                </svg>
+                Hear Example
+              </button>
+            </div>
+
+            <!-- Center Meaning & Example -->
+            <div class="flex flex-col items-center justify-center text-center gap-4 my-auto px-2">
+              <div>
+                <p id="backWordSmall" class="text-sm font-semibold text-zinc-400 mb-1">allerdings</p>
+                <div id="backTranslation" class="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
+                  however / though
+                </div>
+              </div>
+
+              <div class="w-full max-w-xl bg-zinc-950/60 border border-zinc-800/90 rounded-2xl p-4 sm:p-5 space-y-1.5">
+                <p id="backExampleDe" class="text-base sm:text-lg font-semibold text-emerald-200 leading-snug">
+                  "Gute Idee, allerdings sehr teuer."
+                </p>
+                <p id="backExampleEn" class="text-xs sm:text-sm text-zinc-400">
+                  Good idea, though very expensive.
+                </p>
+              </div>
+            </div>
+
+            <!-- Bottom Hint -->
+            <div class="flex items-center justify-between text-xs text-zinc-500 font-medium">
+              <span>Rate below to track mastery</span>
+              <span>Keys: <kbd class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 font-mono text-[11px]">1</kbd> Missed &middot; <kbd class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 font-mono text-[11px]">2</kbd> Got It</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Rating & Navigation Controls -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <!-- Prev -->
+        <button id="prevBtn" class="order-3 sm:order-1 py-3.5 px-4 rounded-2xl bg-surface hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-semibold text-sm transition flex items-center justify-center gap-2 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+          </svg>
+          Prev
+        </button>
+
+        <!-- Still Learning -->
+        <button id="stillLearningBtn" class="order-1 sm:order-2 py-3.5 px-4 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 font-bold text-sm transition flex items-center justify-center gap-2 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+          Still Learning
+        </button>
+
+        <!-- Got It -->
+        <button id="gotItBtn" class="order-2 sm:order-3 py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-sm transition shadow-lg shadow-emerald-500/15 flex items-center justify-center gap-2 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+          </svg>
+          Got It
+        </button>
+
+        <!-- Next -->
+        <button id="nextBtn" class="order-4 py-3.5 px-4 rounded-2xl bg-surface hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-semibold text-sm transition flex items-center justify-center gap-2 cursor-pointer">
+          Next
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Subtle Keyboard Legend -->
+    <footer class="mt-auto pt-4 pb-2 text-center text-xs text-zinc-500">
+      Shortcuts: <span class="text-zinc-400 font-medium">Space</span> Flip &middot; <span class="text-zinc-400 font-medium">&larr; / &rarr;</span> Navigate &middot; <span class="text-zinc-400 font-medium">1</span> Still Learning &middot; <span class="text-zinc-400 font-medium">2</span> Got It &middot; <span class="text-zinc-400 font-medium">A</span> Pronounce
+    </footer>
+  </main>
+
+  <!-- Import Custom Words Modal -->
+  <div id="importModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-xl bg-surface border border-zinc-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-6 py-4 border-b border-zinc-800 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-white">Import Custom Words</h2>
+          <p class="text-xs text-zinc-400">Paste CSV or JSON flashcards to save into any Day (1–40).</p>
+        </div>
+        <button id="closeImportBtn" class="p-2 rounded-xl hover:bg-zinc-800 text-zinc-400 hover:text-white transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4 overflow-y-auto">
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex items-center gap-2">
+            <label for="importDaySelect" class="text-sm font-medium text-zinc-300">Target Day:</label>
+            <select id="importDaySelect" class="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-1.5 text-sm font-semibold text-white focus:outline-none">
+              <!-- Populated by JS -->
+            </select>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-zinc-400 cursor-pointer">
+            <input id="replaceExistingChk" type="checkbox" class="rounded bg-zinc-900 border-zinc-700 text-emerald-500 focus:ring-emerald-500" />
+            Replace existing words
+          </label>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="importTextarea" class="text-xs font-semibold uppercase tracking-wider text-zinc-400">CSV or JSON Data</label>
+          <textarea id="importTextarea" rows="8" placeholder="CSV format (one per line):
+german | english | category | example_de | example_en
+das Ergebnis | the result | Noun | Das Ergebnis ist klar. | The result is clear.
+
+Or JSON array:
+[{&quot;de&quot;:&quot;das Ergebnis&quot;,&quot;en&quot;:&quot;the result&quot;,&quot;cat&quot;:&quot;Noun&quot;,&quot;exDe&quot;:&quot;Das Ergebnis ist klar.&quot;,&quot;exEn&quot;:&quot;The result is clear.&quot;}]" class="w-full bg-zinc-950 border border-zinc-800 focus:border-emerald-500/60 rounded-2xl p-3.5 text-xs sm:text-sm font-mono text-zinc-200 placeholder-zinc-600 focus:outline-none resize-y"></textarea>
+        </div>
+
+        <p id="importError" class="hidden text-xs font-medium text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl px-3 py-2"></p>
+      </div>
+
+      <div class="px-6 py-4 border-t border-zinc-800 bg-zinc-950/40 flex items-center justify-end gap-2.5">
+        <button id="cancelImportBtn" class="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-sm font-medium text-zinc-300 transition cursor-pointer">Cancel</button>
+        <button id="saveImportBtn" class="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-sm font-bold transition cursor-pointer">Import Flashcards</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. BUILT-IN DAY 1 DATASET (100 Authentic Spoken B2 German Flashcards)
+    // =========================================================================
+    const DAY_1_CARDS = [
+      // 1-20: Connectors & Nuance
+      { id: 'd1-1', de: 'allerdings', en: 'however / though', cat: 'Connector', exDe: 'Gute Idee, allerdings sehr teuer.', exEn: 'Good idea, though very expensive.' },
+      { id: 'd1-2', de: 'trotzdem', en: 'anyway / nevertheless', cat: 'Connector', exDe: 'Es regnet, trotzdem gehe ich raus.', exEn: "It's raining, I'm going out anyway." },
+      { id: 'd1-3', de: 'deshalb', en: "that's why / therefore", cat: 'Connector', exDe: 'Ich bin müde, deshalb bleibe ich hier.', exEn: "I'm tired, that's why I'm staying here." },
+      { id: 'd1-4', de: 'außerdem', en: 'besides / also', cat: 'Connector', exDe: 'Es ist schnell und außerdem günstig.', exEn: "It's fast and also affordable." },
+      { id: 'd1-5', de: 'obwohl', en: 'although', cat: 'Connector', exDe: 'Ich komme mit, obwohl ich wenig Zeit habe.', exEn: "I'll come along, although I have little time." },
+      { id: 'd1-6', de: 'trotz', en: 'despite', cat: 'Connector', exDe: 'Trotz des Stresses blieb er ruhig.', exEn: 'Despite the stress, he stayed calm.' },
+      { id: 'd1-7', de: 'wegen', en: 'because of', cat: 'Connector', exDe: 'Wegen dem Verkehr bin ich zu spät.', exEn: "I'm late because of the traffic." },
+      { id: 'd1-8', de: 'einerseits ... andererseits', en: 'on the one hand ... on the other', cat: 'Connector', exDe: 'Einerseits praktisch, andererseits zu laut.', exEn: 'Practical on the one hand, too loud on the other.' },
+      { id: 'd1-9', de: 'zwar ... aber', en: 'admittedly ... but', cat: 'Connector', exDe: 'Es ist zwar schwer, aber möglich.', exEn: 'It is admittedly hard, but possible.' },
+      { id: 'd1-10', de: 'je ... desto', en: 'the more ... the more', cat: 'Connector', exDe: 'Je mehr du sprichst, desto besser.', exEn: 'The more you speak, the better.' },
+      { id: 'd1-11', de: 'sowohl ... als auch', en: 'both ... and', cat: 'Connector', exDe: 'Ich mag sowohl Kaffee als auch Tee.', exEn: 'I like both coffee and tea.' },
+      { id: 'd1-12', de: 'weder ... noch', en: 'neither ... nor', cat: 'Connector', exDe: 'Ich habe weder Zeit noch Lust.', exEn: 'I have neither time nor desire.' },
+      { id: 'd1-13', de: 'stattdessen', en: 'instead', cat: 'Connector', exDe: 'Ich fahre nicht, stattdessen laufe ich.', exEn: "I'm not driving, I'm walking instead." },
+      { id: 'd1-14', de: 'übrigens', en: 'by the way', cat: 'Connector', exDe: 'Übrigens, hast du Zeit morgen?', exEn: 'By the way, do you have time tomorrow?' },
+      { id: 'd1-15', de: 'nämlich', en: 'namely / you see', cat: 'Connector', exDe: 'Ich kann nicht, ich muss nämlich lernen.', exEn: "I can't, you see I have to study." },
+      { id: 'd1-16', de: 'immerhin', en: 'at least (silver lining)', cat: 'Connector', exDe: 'Nicht perfekt, aber immerhin ein Anfang.', exEn: 'Not perfect, but at least a start.' },
+      { id: 'd1-17', de: 'sogar', en: 'even', cat: 'Connector', exDe: 'Er spricht sogar vier Sprachen.', exEn: 'He even speaks four languages.' },
+      { id: 'd1-18', de: 'falls', en: 'in case / if', cat: 'Connector', exDe: 'Ruf an, falls du Hilfe brauchst.', exEn: 'Call in case you need help.' },
+      { id: 'd1-19', de: 'sobald', en: 'as soon as', cat: 'Connector', exDe: 'Schreib mir, sobald du da bist.', exEn: 'Text me as soon as you get there.' },
+      { id: 'd1-20', de: 'solange', en: 'as long as', cat: 'Connector', exDe: 'Solange es klappt, ist alles gut.', exEn: "As long as it works, everything's good." },
+
+      // 21-40: Spoken Fillers & Modal Particles
+      { id: 'd1-21', de: 'eigentlich', en: 'actually', cat: 'Spoken Filler', exDe: 'Eigentlich wollte ich zu Hause bleiben.', exEn: 'Actually, I wanted to stay home.' },
+      { id: 'd1-22', de: 'irgendwie', en: 'somehow / kind of', cat: 'Spoken Filler', exDe: 'Das fühlt sich irgendwie komisch an.', exEn: 'That feels kind of weird.' },
+      { id: 'd1-23', de: 'irgendwann', en: 'sometime / eventually', cat: 'Spoken Filler', exDe: 'Wir machen das irgendwann.', exEn: "We'll do that sometime." },
+      { id: 'd1-24', de: 'irgendwo', en: 'somewhere', cat: 'Spoken Filler', exDe: 'Es muss hier irgendwo sein.', exEn: 'It has to be somewhere around here.' },
+      { id: 'd1-25', de: 'halt / eben', en: 'just / simply (resignation)', cat: 'Spoken Filler', exDe: 'Das ist halt so.', exEn: "That's just how it is." },
+      { id: 'd1-26', de: 'doch', en: 'after all / emphasizes contrast', cat: 'Spoken Filler', exDe: 'Komm doch mal mit!', exEn: 'Come along after all!' },
+      { id: 'd1-27', de: 'mal', en: 'softens a request ("just")', cat: 'Spoken Filler', exDe: 'Schau mal hier.', exEn: 'Just look here.' },
+      { id: 'd1-28', de: 'schon', en: 'already / "yeah, kinda"', cat: 'Spoken Filler', exDe: 'Das stimmt schon.', exEn: "Yeah, that's true I suppose." },
+      { id: 'd1-29', de: 'ja', en: 'as you know (shared knowledge)', cat: 'Spoken Filler', exDe: 'Du weißt ja, wie das läuft.', exEn: 'You know how that goes.' },
+      { id: 'd1-30', de: 'eh / sowieso', en: 'anyway', cat: 'Spoken Filler', exDe: 'Ich gehe eh gleich einkaufen.', exEn: "I'm going shopping soon anyway." },
+      { id: 'd1-31', de: 'na ja', en: 'well... (hesitation)', cat: 'Spoken Filler', exDe: 'Na ja, so einfach ist es nicht.', exEn: "Well, it's not that simple." },
+      { id: 'd1-32', de: 'ach so', en: 'oh, I see!', cat: 'Spoken Filler', exDe: 'Ach so, jetzt verstehe ich.', exEn: 'Oh I see, now I understand.' },
+      { id: 'd1-33', de: 'Quatsch', en: 'nonsense', cat: 'Spoken Filler', exDe: 'Ach Quatsch, das stimmt doch nicht.', exEn: "Oh nonsense, that's not true." },
+      { id: 'd1-34', de: 'echt?', en: 'really?', cat: 'Spoken Filler', exDe: 'Echt? Das wusste ich nicht.', exEn: "Really? I didn't know that." },
+      { id: 'd1-35', de: 'auf jeden Fall', en: 'definitely / in any case', cat: 'Spoken Filler', exDe: 'Ich bin auf jeden Fall dabei.', exEn: "I'm definitely in." },
+      { id: 'd1-36', de: 'auf keinen Fall', en: 'no way / definitely not', cat: 'Spoken Filler', exDe: 'Das mache ich auf keinen Fall.', exEn: "There's no way I'm doing that." },
+      { id: 'd1-37', de: 'kommt drauf an', en: 'it depends', cat: 'Spoken Filler', exDe: 'Kommt drauf an, wann wir starten.', exEn: 'It depends on when we start.' },
+      { id: 'd1-38', de: 'keine Ahnung', en: 'no idea', cat: 'Spoken Filler', exDe: 'Keine Ahnung, frag ihn mal.', exEn: 'No idea, go ask him.' },
+      { id: 'd1-39', de: 'egal', en: "doesn't matter", cat: 'Spoken Filler', exDe: 'Mir ist das egal.', exEn: "I don't mind / doesn't matter to me." },
+      { id: 'd1-40', de: 'soweit ich weiß', en: 'as far as I know', cat: 'Spoken Filler', exDe: 'Soweit ich weiß, stimmt das.', exEn: "As far as I know, that's true." },
+
+      // 41-65: Essential Verbs
+      { id: 'd1-41', de: 'vorschlagen', en: 'to suggest', cat: 'Essential Verb', exDe: 'Ich schlage vor, wir warten.', exEn: 'I suggest we wait.' },
+      { id: 'd1-42', de: 'zustimmen', en: 'to agree', cat: 'Essential Verb', exDe: 'Da stimme ich dir voll zu.', exEn: 'I totally agree with you there.' },
+      { id: 'd1-43', de: 'widersprechen', en: 'to disagree / contradict', cat: 'Essential Verb', exDe: 'Ich muss dir da widersprechen.', exEn: 'I have to disagree with you there.' },
+      { id: 'd1-44', de: 'erklären', en: 'to explain', cat: 'Essential Verb', exDe: 'Kannst du das kurz erklären?', exEn: 'Can you briefly explain that?' },
+      { id: 'd1-45', de: 'vergleichen', en: 'to compare', cat: 'Essential Verb', exDe: 'Man kann das nicht vergleichen.', exEn: "You can't compare that." },
+      { id: 'd1-46', de: 'entscheiden', en: 'to decide', cat: 'Essential Verb', exDe: 'Ich habe mich endlich entschieden.', exEn: "I've finally decided." },
+      { id: 'd1-47', de: 'vermeiden', en: 'to avoid', cat: 'Essential Verb', exDe: 'Ich will diesen Fehler vermeiden.', exEn: 'I want to avoid this mistake.' },
+      { id: 'd1-48', de: 'erreichen', en: 'to reach / achieve', cat: 'Essential Verb', exDe: 'Du wirst dein Ziel erreichen.', exEn: 'You will achieve your goal.' },
+      { id: 'd1-49', de: 'verbessern', en: 'to improve', cat: 'Essential Verb', exDe: 'Ich will mein Deutsch verbessern.', exEn: 'I want to improve my German.' },
+      { id: 'd1-50', de: 'verschlechtern', en: 'to worsen', cat: 'Essential Verb', exDe: 'Das Wetter verschlechtert sich.', exEn: 'The weather is getting worse.' },
+      { id: 'd1-51', de: 'überzeugen', en: 'to convince', cat: 'Essential Verb', exDe: 'Das hat mich nicht überzeugt.', exEn: "That didn't convince me." },
+      { id: 'd1-52', de: 'behaupten', en: 'to claim', cat: 'Essential Verb', exDe: 'Er behauptet, das stimmt.', exEn: "He claims that's true." },
+      { id: 'd1-53', de: 'bezweifeln', en: 'to doubt', cat: 'Essential Verb', exDe: 'Ich bezweifle, dass das klappt.', exEn: "I doubt that'll work out." },
+      { id: 'd1-54', de: 'feststellen', en: 'to realize / notice', cat: 'Essential Verb', exDe: 'Ich habe festgestellt, es geht schneller.', exEn: 'I noticed it goes faster.' },
+      { id: 'd1-55', de: 'vorstellen (sich)', en: 'to imagine / introduce', cat: 'Essential Verb', exDe: 'Stell dir das mal vor.', exEn: 'Just imagine that.' },
+      { id: 'd1-56', de: 'lohnen (sich)', en: 'to be worth it', cat: 'Essential Verb', exDe: 'Das lohnt sich auf jeden Fall.', exEn: 'That is definitely worth it.' },
+      { id: 'd1-57', de: 'klappen', en: 'to work out', cat: 'Essential Verb', exDe: 'Hat alles geklappt?', exEn: 'Did everything work out?' },
+      { id: 'd1-58', de: 'schaffen', en: 'to manage / make it', cat: 'Essential Verb', exDe: 'Ich schaffe das heute.', exEn: "I'll manage to do that today." },
+      { id: 'd1-59', de: 'ausreichen', en: 'to be enough', cat: 'Essential Verb', exDe: 'Das reicht völlig aus.', exEn: 'That is completely enough.' },
+      { id: 'd1-60', de: 'zunehmen', en: 'to increase / gain', cat: 'Essential Verb', exDe: 'Der Stress nimmt zu.', exEn: 'The stress is increasing.' },
+      { id: 'd1-61', de: 'abnehmen', en: 'to decrease / lose', cat: 'Essential Verb', exDe: 'Die Kosten nehmen ab.', exEn: 'The costs are decreasing.' },
+      { id: 'd1-62', de: 'verlassen (sich auf)', en: 'to rely on', cat: 'Essential Verb', exDe: 'Du kannst dich auf mich verlassen.', exEn: 'You can rely on me.' },
+      { id: 'd1-63', de: 'beschweren (sich)', en: 'to complain', cat: 'Essential Verb', exDe: 'Er beschwert sich ständig.', exEn: 'He complains constantly.' },
+      { id: 'd1-64', de: 'kümmern (sich um)', en: 'to take care of', cat: 'Essential Verb', exDe: 'Ich kümmere mich darum.', exEn: "I'll take care of it." },
+      { id: 'd1-65', de: 'entwickeln', en: 'to develop', cat: 'Essential Verb', exDe: 'Das entwickelt sich gut.', exEn: "That's developing well." },
+
+      // 66-85: Debate & Opinion Phrases (with Nouns)
+      { id: 'd1-66', de: 'der Vorteil', en: 'the advantage', cat: 'Debate Phrase', exDe: 'Der größte Vorteil ist die Zeit.', exEn: 'The biggest advantage is the time.' },
+      { id: 'd1-67', de: 'die Meinung', en: 'the opinion', cat: 'Debate Phrase', exDe: 'Meiner Meinung nach stimmt das.', exEn: "In my opinion, that's right." },
+      { id: 'd1-68', de: 'der Unterschied', en: 'the difference', cat: 'Debate Phrase', exDe: 'Wo ist da der Unterschied?', exEn: 'Where is the difference there?' },
+      { id: 'd1-69', de: 'der Grund', en: 'the reason', cat: 'Debate Phrase', exDe: 'Das ist der Hauptgrund.', exEn: 'That is the main reason.' },
+      { id: 'd1-70', de: 'die Lösung', en: 'the solution', cat: 'Debate Phrase', exDe: 'Wir brauchen eine einfache Lösung.', exEn: 'We need a simple solution.' },
+      { id: 'd1-71', de: 'das Problem', en: 'the problem', cat: 'Debate Phrase', exDe: 'Das Problem liegt woanders.', exEn: 'The problem lies elsewhere.' },
+      { id: 'd1-72', de: 'die Erfahrung', en: 'the experience', cat: 'Debate Phrase', exDe: 'Aus eigener Erfahrung sage ich das.', exEn: 'I say that from my own experience.' },
+      { id: 'd1-73', de: 'die Situation', en: 'the situation', cat: 'Debate Phrase', exDe: 'In dieser Situation ist es schwer.', exEn: 'In this situation it is hard.' },
+      { id: 'd1-74', de: 'die Möglichkeit', en: 'the possibility', cat: 'Debate Phrase', exDe: 'Es gibt zwei Möglichkeiten.', exEn: 'There are two possibilities.' },
+      { id: 'd1-75', de: 'die Gefahr', en: 'the danger / risk', cat: 'Debate Phrase', exDe: 'Da besteht eine echte Gefahr.', exEn: 'There is a real danger there.' },
+      { id: 'd1-76', de: 'die Verantwortung', en: 'the responsibility', cat: 'Debate Phrase', exDe: 'Das ist deine Verantwortung.', exEn: 'That is your responsibility.' },
+      { id: 'd1-77', de: 'die Zukunft', en: 'the future', cat: 'Debate Phrase', exDe: 'In Zukunft mache ich das anders.', exEn: "In the future I'll do it differently." },
+      { id: 'd1-78', de: 'die Gesellschaft', en: 'the society', cat: 'Debate Phrase', exDe: 'Das prägt unsere Gesellschaft.', exEn: 'That shapes our society.' },
+      { id: 'd1-79', de: 'die Umwelt', en: 'the environment', cat: 'Debate Phrase', exDe: 'Das ist gut für die Umwelt.', exEn: 'That is good for the environment.' },
+      { id: 'd1-80', de: 'der Einfluss', en: 'the influence', cat: 'Debate Phrase', exDe: 'Das hat großen Einfluss.', exEn: 'That has a big influence.' },
+      { id: 'd1-81', de: 'eine Rolle spielen', en: 'to play a role', cat: 'Debate Phrase', exDe: 'Geld spielt eine große Rolle.', exEn: 'Money plays a big role.' },
+      { id: 'd1-82', de: 'zur Verfügung stehen', en: 'to be available', cat: 'Debate Phrase', exDe: 'Ich stehe dir zur Verfügung.', exEn: 'I am available to you.' },
+      { id: 'd1-83', de: 'in Frage kommen', en: 'to be an option', cat: 'Debate Phrase', exDe: 'Das kommt nicht in Frage.', exEn: 'That is out of the question.' },
+      { id: 'd1-84', de: 'Sinn machen', en: 'to make sense', cat: 'Debate Phrase', exDe: 'Das macht total Sinn.', exEn: 'That makes total sense.' },
+      { id: 'd1-85', de: 'einen Fehler machen', en: 'to make a mistake', cat: 'Debate Phrase', exDe: 'Jeder macht mal einen Fehler.', exEn: 'Everyone makes a mistake sometimes.' },
+
+      // 86-100: Useful Adjectives & Adverbs
+      { id: 'd1-86', de: 'sinnvoll', en: 'sensible / useful', cat: 'Adjective', exDe: 'Das ist eine sinnvolle Idee.', exEn: 'That is a sensible idea.' },
+      { id: 'd1-87', de: 'unnötig', en: 'unnecessary', cat: 'Adjective', exDe: 'Das ist völlig unnötig.', exEn: 'That is completely unnecessary.' },
+      { id: 'd1-88', de: 'deutlich', en: 'clear / noticeable', cat: 'Adjective', exDe: 'Das ist deutlich besser.', exEn: 'That is noticeably better.' },
+      { id: 'd1-89', de: 'wahrscheinlich', en: 'probably', cat: 'Adjective', exDe: 'Er kommt wahrscheinlich später.', exEn: 'He will probably come later.' },
+      { id: 'd1-90', de: 'möglich', en: 'possible', cat: 'Adjective', exDe: 'Ist das überhaupt möglich?', exEn: 'Is that even possible?' },
+      { id: 'd1-91', de: 'unmöglich', en: 'impossible', cat: 'Adjective', exDe: 'Das ist fast unmöglich.', exEn: 'That is almost impossible.' },
+      { id: 'd1-92', de: 'schwierig', en: 'difficult', cat: 'Adjective', exDe: 'Das wird schwierig.', exEn: 'That will be difficult.' },
+      { id: 'd1-93', de: 'kompliziert', en: 'complicated', cat: 'Adjective', exDe: 'Mach es nicht zu kompliziert.', exEn: "Don't make it too complicated." },
+      { id: 'd1-94', de: 'entscheidend', en: 'crucial / decisive', cat: 'Adjective', exDe: 'Das ist der entscheidende Punkt.', exEn: 'That is the crucial point.' },
+      { id: 'd1-95', de: 'zufrieden', en: 'satisfied', cat: 'Adjective', exDe: 'Ich bin damit zufrieden.', exEn: 'I am satisfied with that.' },
+      { id: 'd1-96', de: 'enttäuscht', en: 'disappointed', cat: 'Adjective', exDe: 'Ich bin echt enttäuscht.', exEn: 'I am really disappointed.' },
+      { id: 'd1-97', de: 'zuverlässig', en: 'reliable', cat: 'Adjective', exDe: 'Sie ist sehr zuverlässig.', exEn: 'She is very reliable.' },
+      { id: 'd1-98', de: 'bequem', en: 'comfortable / convenient', cat: 'Adjective', exDe: 'Das ist super bequem.', exEn: 'That is super comfortable.' },
+      { id: 'd1-99', de: 'überraschend', en: 'surprising', cat: 'Adjective', exDe: 'Das war echt überraschend.', exEn: 'That was really surprising.' },
+      { id: 'd1-100', de: 'selbstverständlich', en: 'obvious / of course', cat: 'Adjective', exDe: 'Das ist selbstverständlich.', exEn: 'That goes without saying.' },
+    ];
+
+    // =========================================================================
+    // 2. STATE & STORAGE MANAGEMENT
+    // =========================================================================
+    const STORAGE_KEY = 'wortsprint_b2_state_v1';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        console.warn('Could not load saved state:', e);
+      }
+      return {
+        currentDay: 1,
+        customDecks: {}, // { "2": [ {id, de, en, cat, exDe, exEn}, ... ] }
+        progress: {},    // { "cardId": "mastered" | "learning" }
+        streak: { count: 1, lastDate: new Date().toISOString().slice(0, 10) }
+      };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Could not save state:', e);
+      }
+    }
+
+    let state = loadState();
+    let activeDeck = [];
+    let currentIndex = 0;
+    let isFlipped = false;
+    let reviewMissedOnly = false;
+
+    // Update Streak on load
+    (function updateStreak() {
+      const today = new Date().toISOString().slice(0, 10);
+      if (!state.streak) {
+        state.streak = { count: 1, lastDate: today };
+        saveState();
+        return;
+      }
+      const last = new Date(state.streak.lastDate);
+      const now = new Date(today);
+      const diffDays = Math.round((now - last) / (1000 * 60 * 60 * 24));
+      if (diffDays === 1) {
+        state.streak.count += 1;
+        state.streak.lastDate = today;
+        saveState();
+      } else if (diffDays > 1) {
+        state.streak.count = 1;
+        state.streak.lastDate = today;
+        saveState();
+      }
+    })();
+
+    // =========================================================================
+    // 3. DOM REFERENCES
+    // =========================================================================
+    const daySelect = document.getElementById('daySelect');
+    const importDaySelect = document.getElementById('importDaySelect');
+    const statDayNum = document.getElementById('statDayNum');
+    const totalMasteredCount = document.getElementById('totalMasteredCount');
+    const totalPercentBadge = document.getElementById('totalPercentBadge');
+    const totalProgressBar = document.getElementById('totalProgressBar');
+    const dayMasteredCount = document.getElementById('dayMasteredCount');
+    const dayTotalDeckCount = document.getElementById('dayTotalDeckCount');
+    const dayMissedSummary = document.getElementById('dayMissedSummary');
+    const streakCount = document.getElementById('streakCount');
+    const cardCounterBadge = document.getElementById('cardCounterBadge');
+
+    const flipCardInner = document.getElementById('flipCardInner');
+    const frontCategory = document.getElementById('frontCategory');
+    const frontStatusBadge = document.getElementById('frontStatusBadge');
+    const frontWord = document.getElementById('frontWord');
+    const backWordSmall = document.getElementById('backWordSmall');
+    const backTranslation = document.getElementById('backTranslation');
+    const backExampleDe = document.getElementById('backExampleDe');
+    const backExampleEn = document.getElementById('backExampleEn');
+
+    const flashcardSection = document.getElementById('flashcardSection');
+    const emptyDayState = document.getElementById('emptyDayState');
+    const emptyDayLabel = document.getElementById('emptyDayLabel');
+    const emptyImportDayLabel = document.getElementById('emptyImportDayLabel');
+
+    const reviewMissedBtn = document.getElementById('reviewMissedBtn');
+    const reviewMissedDot = document.getElementById('reviewMissedDot');
+
+    const importModal = document.getElementById('importModal');
+    const importTextarea = document.getElementById('importTextarea');
+    const importError = document.getElementById('importError');
+    const replaceExistingChk = document.getElementById('replaceExistingChk');
+
+    // =========================================================================
+    // 4. HELPERS & UI RENDERING
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg, color = 'bg-emerald-400') {
+      const toast = document.getElementById('toast');
+      const dot = document.getElementById('toast-dot');
+      const text = document.getElementById('toast-msg');
+      dot.className = `w-2 h-2 rounded-full ${color}`;
+      text.textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-3');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-3');
+      }, 2200);
+    }
+
+    function getDeckForDay(day) {
+      if (day === 1) {
+        return state.customDecks['1'] || DAY_1_CARDS;
+      }
+      return state.customDecks[String(day)] || [];
+    }
+
+    function populateDaySelectors() {
+      daySelect.innerHTML = '';
+      importDaySelect.innerHTML = '';
+      for (let d = 1; d <= 40; d++) {
+        const count = getDeckForDay(d).length;
+        const opt1 = document.createElement('option');
+        opt1.value = d;
+        opt1.textContent = `${d}${count ? ` (${count})` : ' (empty)'}`;
+        daySelect.appendChild(opt1);
+
+        const opt2 = document.createElement('option');
+        opt2.value = d;
+        opt2.textContent = `Day ${d}${count ? ` — ${count} words` : ''}`;
+        importDaySelect.appendChild(opt2);
+      }
+      daySelect.value = state.currentDay;
+      importDaySelect.value = state.currentDay;
+    }
+
+    function formatGermanWordHTML(text) {
+      const trimmed = text.trim();
+      const match = trimmed.match(/^(der|die|das)\s+(.+)$/i);
+      if (match) {
+        const article = match[1].toLowerCase();
+        const rest = match[2];
+        let colorClass = 'text-emerald-400';
+        if (article === 'der') colorClass = 'text-sky-400';
+        if (article === 'die') colorClass = 'text-rose-400';
+        return `<span class="${colorClass} font-bold">${article}</span> <span>${rest}</span>`;
+      }
+      return trimmed;
+    }
+
+    function getCategoryStyle(cat) {
+      const c = (cat || '').toLowerCase();
+      if (c.includes('connector')) return 'bg-indigo-500/15 text-indigo-300 border-indigo-500/20';
+      if (c.includes('filler')) return 'bg-amber-500/15 text-amber-300 border-amber-500/20';
+      if (c.includes('verb')) return 'bg-sky-500/15 text-sky-300 border-sky-500/20';
+      if (c.includes('debate') || c.includes('noun')) return 'bg-rose-500/15 text-rose-300 border-rose-500/20';
+      if (c.includes('adj')) return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/20';
+      return 'bg-zinc-800 text-zinc-300 border-zinc-700';
+    }
+
+    function rebuildActiveDeck() {
+      const fullDeck = getDeckForDay(state.currentDay);
+      if (reviewMissedOnly) {
+        activeDeck = fullDeck.filter(c => state.progress[c.id] === 'learning');
+      } else {
+        activeDeck = [...fullDeck];
+      }
+      if (currentIndex >= activeDeck.length) currentIndex = 0;
+    }
+
+    function updateDashboard() {
+      const totalMastered = Object.values(state.progress).filter(v => v === 'mastered').length;
+      const pct = Math.min(100, Math.round((totalMastered / 4000) * 1000) / 10);
+
+      totalMasteredCount.textContent = totalMastered.toLocaleString();
+      totalPercentBadge.textContent = `${pct}%`;
+      totalProgressBar.style.width = `${Math.max(pct, totalMastered > 0 ? 1 : 0)}%`;
+
+      const fullDeck = getDeckForDay(state.currentDay);
+      const dayMastered = fullDeck.filter(c => state.progress[c.id] === 'mastered').length;
+      const dayLearning = fullDeck.filter(c => state.progress[c.id] === 'learning').length;
+
+      statDayNum.textContent = state.currentDay;
+      dayMasteredCount.textContent = dayMastered;
+      dayTotalDeckCount.textContent = `/ ${fullDeck.length}`;
+      dayMissedSummary.textContent = `${dayLearning} still learning`;
+      streakCount.textContent = state.streak?.count || 1;
+    }
+
+    function renderCard() {
+      updateDashboard();
+      const fullDeck = getDeckForDay(state.currentDay);
+
+      if (fullDeck.length === 0) {
+        flashcardSection.classList.add('hidden');
+        emptyDayState.classList.remove('hidden');
+        emptyDayLabel.textContent = state.currentDay;
+        emptyImportDayLabel.textContent = state.currentDay;
+        cardCounterBadge.textContent = '0 / 0';
+        return;
+      }
+
+      emptyDayState.classList.add('hidden');
+      flashcardSection.classList.remove('hidden');
+
+      if (reviewMissedOnly && activeDeck.length === 0) {
+        reviewMissedOnly = false;
+        reviewMissedDot.className = 'w-2 h-2 rounded-full bg-zinc-600';
+        reviewMissedBtn.classList.remove('border-amber-500/40', 'text-amber-300');
+        showToast('No missed cards left to review!');
+        rebuildActiveDeck();
+      }
+
+      const card = activeDeck[currentIndex];
+      if (!card) return;
+
+      isFlipped = false;
+      flipCardInner.classList.remove('is-flipped');
+
+      frontCategory.textContent = card.cat || 'Vocabulary';
+      frontCategory.className = `text-xs font-semibold px-3 py-1 rounded-full border ${getCategoryStyle(card.cat)}`;
+
+      const status = state.progress[card.id];
+      if (status === 'mastered') {
+        frontStatusBadge.textContent = 'Mastered';
+        frontStatusBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20';
+      } else if (status === 'learning') {
+        frontStatusBadge.textContent = 'Still Learning';
+        frontStatusBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/20';
+      } else {
+        frontStatusBadge.className = 'hidden';
+      }
+
+      frontWord.innerHTML = formatGermanWordHTML(card.de);
+      backWordSmall.textContent = card.de;
+      backTranslation.textContent = card.en;
+      backExampleDe.textContent = card.exDe ? `"${card.exDe}"` : '—';
+      backExampleEn.textContent = card.exEn || '';
+
+      cardCounterBadge.textContent = `${currentIndex + 1} / ${activeDeck.length}`;
+    }
+
+    // =========================================================================
+    // 5. WEB SPEECH API (de-DE Pronunciation)
+    // =========================================================================
+    function speakGerman(text) {
+      if (!('speechSynthesis' in window)) {
+        showToast('Speech synthesis not supported in this browser.', 'bg-amber-400');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'de-DE';
+      utterance.rate = 0.92;
+      const voices = window.speechSynthesis.getVoices();
+      const germanVoice = voices.find(v => v.lang && v.lang.startsWith('de'));
+      if (germanVoice) utterance.voice = germanVoice;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    // =========================================================================
+    // 6. ACTIONS & EVENT LISTENERS
+    // =========================================================================
+    function toggleFlip() {
+      isFlipped = !isFlipped;
+      flipCardInner.classList.toggle('is-flipped', isFlipped);
+    }
+
+    function goNext() {
+      if (activeDeck.length === 0) return;
+      currentIndex = (currentIndex + 1) % activeDeck.length;
+      renderCard();
+    }
+
+    function goPrev() {
+      if (activeDeck.length === 0) return;
+      currentIndex = (currentIndex - 1 + activeDeck.length) % activeDeck.length;
+      renderCard();
+    }
+
+    function rateCard(status) {
+      const card = activeDeck[currentIndex];
+      if (!card) return;
+      state.progress[card.id] = status;
+      saveState();
+
+      if (status === 'mastered') {
+        showToast('Marked as Got It!', 'bg-emerald-400');
+      } else {
+        showToast('Added to Still Learning queue', 'bg-amber-400');
+      }
+
+      if (reviewMissedOnly) {
+        rebuildActiveDeck();
+        if (currentIndex >= activeDeck.length) currentIndex = 0;
+        renderCard();
+      } else {
+        goNext();
+      }
+    }
+
+    function shuffleDeck() {
+      for (let i = activeDeck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [activeDeck[i], activeDeck[j]] = [activeDeck[j], activeDeck[i]];
+      }
+      currentIndex = 0;
+      renderCard();
+      showToast('Deck shuffled', 'bg-indigo-400');
+    }
+
+    flipCardInner.addEventListener('click', toggleFlip);
+
+    document.getElementById('speakWordBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const card = activeDeck[currentIndex];
+      if (!card) return;
+      const phrase = card.exDe ? `${card.de}. ${card.exDe}` : card.de;
+      speakGerman(phrase);
+    });
+
+    document.getElementById('speakExampleBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const card = activeDeck[currentIndex];
+      if (!card) return;
+      speakGerman(card.exDe || card.de);
+    });
+
+    document.getElementById('prevBtn').addEventListener('click', goPrev);
+    document.getElementById('nextBtn').addEventListener('click', goNext);
+    document.getElementById('gotItBtn').addEventListener('click', () => rateCard('mastered'));
+    document.getElementById('stillLearningBtn').addEventListener('click', () => rateCard('learning'));
+    document.getElementById('shuffleBtn').addEventListener('click', shuffleDeck);
+
+    reviewMissedBtn.addEventListener('click', () => {
+      reviewMissedOnly = !reviewMissedOnly;
+      if (reviewMissedOnly) {
+        const fullDeck = getDeckForDay(state.currentDay);
+        const missedCount = fullDeck.filter(c => state.progress[c.id] === 'learning').length;
+        if (missedCount === 0) {
+          reviewMissedOnly = false;
+          showToast('No missed words for this day yet!', 'bg-amber-400');
+          return;
+        }
+        reviewMissedDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        reviewMissedBtn.classList.add('border-amber-500/40', 'text-amber-300');
+      } else {
+        reviewMissedDot.className = 'w-2 h-2 rounded-full bg-zinc-600';
+        reviewMissedBtn.classList.remove('border-amber-500/40', 'text-amber-300');
+      }
+      currentIndex = 0;
+      rebuildActiveDeck();
+      renderCard();
+    });
+
+    document.getElementById('resetDayBtn').addEventListener('click', () => {
+      const fullDeck = getDeckForDay(state.currentDay);
+      fullDeck.forEach(c => delete state.progress[c.id]);
+      saveState();
+      reviewMissedOnly = false;
+      reviewMissedDot.className = 'w-2 h-2 rounded-full bg-zinc-600';
+      reviewMissedBtn.classList.remove('border-amber-500/40', 'text-amber-300');
+      currentIndex = 0;
+      rebuildActiveDeck();
+      renderCard();
+      showToast(`Day ${state.currentDay} progress reset`, 'bg-rose-400');
+    });
+
+    daySelect.addEventListener('change', (e) => {
+      state.currentDay = parseInt(e.target.value, 10);
+      saveState();
+      currentIndex = 0;
+      reviewMissedOnly = false;
+      reviewMissedDot.className = 'w-2 h-2 rounded-full bg-zinc-600';
+      reviewMissedBtn.classList.remove('border-amber-500/40', 'text-amber-300');
+      rebuildActiveDeck();
+      renderCard();
+    });
+
+    document.getElementById('backToDay1Btn').addEventListener('click', () => {
+      state.currentDay = 1;
+      daySelect.value = 1;
+      saveState();
+      currentIndex = 0;
+      rebuildActiveDeck();
+      renderCard();
+    });
+
+    // Keyboard Shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (!importModal.classList.contains('hidden')) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        toggleFlip();
+      } else if (e.code === 'ArrowRight') {
+        goNext();
+      } else if (e.code === 'ArrowLeft') {
+        goPrev();
+      } else if (e.key === '1') {
+        rateCard('learning');
+      } else if (e.key === '2') {
+        rateCard('mastered');
+      } else if (e.key.toLowerCase() === 'a') {
+        const card = activeDeck[currentIndex];
+        if (card) speakGerman(isFlipped ? (card.exDe || card.de) : card.de);
+      }
+    });
+
+    // =========================================================================
+    // 7. IMPORT MODAL (CSV / JSON)
+    // =========================================================================
+    function openImportModal() {
+      importDaySelect.value = state.currentDay;
+      importError.classList.add('hidden');
+      importModal.classList.remove('hidden');
+      importModal.classList.add('flex');
+    }
+
+    function closeImportModal() {
+      importModal.classList.add('hidden');
+      importModal.classList.remove('flex');
+    }
+
+    document.getElementById('openImportBtn').addEventListener('click', openImportModal);
+    document.getElementById('emptyImportBtn').addEventListener('click', openImportModal);
+    document.getElementById('closeImportBtn').addEventListener('click', closeImportModal);
+    document.getElementById('cancelImportBtn').addEventListener('click', closeImportModal);
+    importModal.addEventListener('click', (e) => {
+      if (e.target === importModal) closeImportModal();
+    });
+
+    document.getElementById('saveImportBtn').addEventListener('click', () => {
+      const raw = importTextarea.value.trim();
+      const targetDay = parseInt(importDaySelect.value, 10);
+      importError.classList.add('hidden');
+
+      if (!raw) {
+        importError.textContent = 'Please paste CSV lines or a JSON array of flashcards.';
+        importError.classList.remove('hidden');
+        return;
+      }
+
+      let parsed = [];
+      try {
+        if (raw.startsWith('[')) {
+          const arr = JSON.parse(raw);
+          if (!Array.isArray(arr)) throw new Error('JSON must be an array.');
+          parsed = arr.map((item, idx) => ({
+            id: `d${targetDay}-c${Date.now()}-${idx}`,
+            de: String(item.de || item.german || item.word || '').trim(),
+            en: String(item.en || item.english || item.translation || '').trim(),
+            cat: String(item.cat || item.category || 'Vocabulary').trim(),
+            exDe: String(item.exDe || item.example_de || item.example || '').trim(),
+            exEn: String(item.exEn || item.example_en || '').trim()
+          })).filter(c => c.de && c.en);
+        } else {
+          const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+          parsed = lines.map((line, idx) => {
+            const sep = line.includes('|') ? '|' : (line.includes('\t') ? '\t' : ',');
+            const parts = line.split(sep).map(p => p.trim());
+            return {
+              id: `d${targetDay}-c${Date.now()}-${idx}`,
+              de: parts[0] || '',
+              en: parts[1] || '',
+              cat: parts[2] || 'Vocabulary',
+              exDe: parts[3] || '',
+              exEn: parts[4] || ''
+            };
+          }).filter(c => c.de && c.en && c.de.toLowerCase() !== 'german');
+        }
+      } catch (err) {
+        importError.textContent = `Parse error: ${err.message}`;
+        importError.classList.remove('hidden');
+        return;
+      }
+
+      if (parsed.length === 0) {
+        importError.textContent = 'No valid flashcards found. Make sure each entry has at least German and English text.';
+        importError.classList.remove('hidden');
+        return;
+      }
+
+      const key = String(targetDay);
+      if (replaceExistingChk.checked || !state.customDecks[key]) {
+        state.customDecks[key] = parsed;
+      } else {
+        state.customDecks[key] = [...getDeckForDay(targetDay), ...parsed];
+      }
+
+      state.currentDay = targetDay;
+      saveState();
+      populateDaySelectors();
+      importTextarea.value = '';
+      currentIndex = 0;
+      rebuildActiveDeck();
+      renderCard();
+      closeImportModal();
+      showToast(`Imported ${parsed.length} words to Day ${targetDay}!`, 'bg-emerald-400');
+    });
+
+    // =========================================================================
+    // 8. INIT
+    // =========================================================================
+    populateDaySelectors();
+    rebuildActiveDeck();
+    renderCard();
+  </script>
+</body>
+</html>
